@@ -5,10 +5,11 @@ import (
 	"net/http"
 )
 
-func NewRouter() http.Handler {
+func NewRouter(authorizeHandler http.Handler) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", healthHandler)
+	mux.Handle("GET /oauth/authorize", authorizeHandler)
 
 	return mux
 }

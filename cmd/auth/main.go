@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"batuhanatadeniz.com/auth-service/internal/httpapi"
+	"batuhanatadeniz.com/auth-service/internal/oauth"
 )
 
 func main() {
@@ -23,9 +24,26 @@ func main() {
 func run() error {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
+	clients := oauth.NewMemoryClientRegistry()
+	clients.Register(oauth.Client{
+		ID: "web-client",
+		RedirectURIs: []string{
+			"http://localhost:3000/callback",
+		},
+		AllowedScopes: []string{
+			"openid",
+			"profile",
+			"email",
+		},
+	})
+
+	codes := oauth.NewMemoryAuthorizationCodeStore()
+
+	authorizeHandler := httpapi.NewAuthorizationHandler(clients, codes)
+
 	server := &http.Server{
 		Addr:              ":8081",
-		Handler:           httpapi.NewRouter(),
+		Handler:           httpapi.NewRouter(authorizeHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

@@ -30,7 +30,7 @@ func GenerateCodeChallenge(verifier string) string {
 }
 
 // VerifyCodeChallenge checks whether a verifier matches its challenge.
-func VerifyCodeChallange(verifier, challenge string) bool {
+func VerifyCodeChallenge(verifier, challenge string) bool {
 	if !validCodeVerifier(verifier) {
 		return false
 	}
