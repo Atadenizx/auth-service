@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-func createSignedTestToken(t *testing.T, header JWTHeader, payload JWTPayload, keyPair *KeyPair) string {
+func createSignedTestToken(t *testing.T, payload JWTPayload, keyPair *KeyPair) string {
 	t.Helper()
 
-	token, err := keyPair.Sign(header, payload)
+	token, err := keyPair.Sign(payload)
 	if err != nil {
 		t.Fatalf("signing test token: %v", err)
 	}
@@ -21,9 +21,9 @@ func createSignedTestToken(t *testing.T, header JWTHeader, payload JWTPayload, k
 }
 
 func TestVerifyValidToken(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
+	keyPair, payload := createTestJWT(t)
 
-	token := createSignedTestToken(t, header, payload, keyPair)
+	token := createSignedTestToken(t, payload, keyPair)
 
 	got, err := Verify(
 		keyPair.PublicKey,
@@ -41,13 +41,13 @@ func TestVerifyValidToken(t *testing.T) {
 }
 
 func TestVerifyWrongPublicKey(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
+	keyPair, payload := createTestJWT(t)
 	otherKeyPair, err := GenerateKeyPair()
 	if err != nil {
 		t.Fatalf("generating second key pair: %v", err)
 	}
 
-	token := createSignedTestToken(t, header, payload, keyPair)
+	token := createSignedTestToken(t, payload, keyPair)
 
 	_, err = Verify(otherKeyPair.PublicKey, token, payload.Issuer, payload.Audience)
 	if err != ErrInvalidSignature {
@@ -56,7 +56,7 @@ func TestVerifyWrongPublicKey(t *testing.T) {
 }
 
 func TestVerifyInvalidPublicKeyLength(t *testing.T) {
-	_, header, payload := createTestJWT(t)
+	_, payload := createTestJWT(t)
 
 	token := strings.Join([]string{"a", "b", "c"}, ".")
 
@@ -64,12 +64,10 @@ func TestVerifyInvalidPublicKeyLength(t *testing.T) {
 	if err != ErrInvalidPublicKeyLength {
 		t.Fatalf("expected ErrInvalidPublicKeyLength, got: %v", err)
 	}
-
-	_ = header
 }
 
 func TestVerifyInvalidTokenLength(t *testing.T) {
-	_, _, payload := createTestJWT(t)
+	_, payload := createTestJWT(t)
 
 	_, err := Verify(
 		ed25519.PublicKey(make([]byte, ed25519.PublicKeySize)),
@@ -84,8 +82,8 @@ func TestVerifyInvalidTokenLength(t *testing.T) {
 }
 
 func TestVerifyInvalidSignature(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
-	token := createSignedTestToken(t, header, payload, keyPair)
+	keyPair, payload := createTestJWT(t)
+	token := createSignedTestToken(t, payload, keyPair)
 
 	parts := strings.Split(token, ".")
 	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
@@ -145,13 +143,13 @@ func TestVerifyInvalidClaims(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			keyPair, header, payload := createTestJWT(t)
+			keyPair, payload := createTestJWT(t)
 
 			if tt.mutate != nil {
 				tt.mutate(&payload)
 			}
 
-			token := createSignedTestToken(t, header, payload, keyPair)
+			token := createSignedTestToken(t, payload, keyPair)
 
 			issuer := payload.Issuer
 			if tt.issuer != "" {
@@ -172,8 +170,8 @@ func TestVerifyInvalidClaims(t *testing.T) {
 }
 
 func TestVerifyTamperedPayload(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
-	token := createSignedTestToken(t, header, payload, keyPair)
+	keyPair, payload := createTestJWT(t)
+	token := createSignedTestToken(t, payload, keyPair)
 
 	parts := strings.Split(token, ".")
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 
 	"batuhanatadeniz.com/auth-service/internal/httpapi"
 	"batuhanatadeniz.com/auth-service/internal/oauth"
+	"batuhanatadeniz.com/auth-service/internal/token"
 )
 
 func main() {
@@ -41,9 +43,19 @@ func run() error {
 
 	authorizeHandler := httpapi.NewAuthorizationHandler(clients, codes)
 
+	keyPair, err := token.GenerateKeyPair()
+	if err != nil {
+		return fmt.Errorf("generating signing key: %w", err)
+	}
+	jwks, err := token.ConvertKeyPairsToJWKS([]*token.KeyPair{keyPair})
+	if err != nil {
+		return fmt.Errorf("creating JWKS: %w", err)
+	}
+	jwksHandler := httpapi.NewJWKSHandler(jwks)
+
 	server := &http.Server{
 		Addr:              ":8081",
-		Handler:           httpapi.NewRouter(authorizeHandler),
+		Handler:           httpapi.NewRouter(authorizeHandler, jwksHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

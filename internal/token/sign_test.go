@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func createTestJWT(t *testing.T) (*KeyPair, JWTHeader, JWTPayload) {
+func createTestJWT(t *testing.T) (*KeyPair, JWTPayload) {
 	t.Helper()
 
 	now := time.Now()
@@ -18,13 +18,6 @@ func createTestJWT(t *testing.T) (*KeyPair, JWTHeader, JWTPayload) {
 	if err != nil {
 		t.Fatalf("generating key pair: %v", err)
 	}
-
-	header := JWTHeader{
-		Alg:  "EdDSA",
-		Type: "JWT",
-		Kid:  "test-key-1",
-	}
-
 	payload := JWTPayload{
 		Issuer:     "https://auth.example.com",
 		Subject:    "user-123",
@@ -36,13 +29,13 @@ func createTestJWT(t *testing.T) (*KeyPair, JWTHeader, JWTPayload) {
 		Scope:      "read write",
 	}
 
-	return keyPair, header, payload
+	return keyPair, payload
 }
 
 func TestSigningProcedure(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
+	keyPair, payload := createTestJWT(t)
 
-	token, err := keyPair.Sign(header, payload)
+	token, err := keyPair.Sign(payload)
 	if err != nil {
 		t.Fatalf("unable to sign key pair %v", err)
 	}
@@ -54,9 +47,9 @@ func TestSigningProcedure(t *testing.T) {
 }
 
 func TestSignatureIsValid(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
+	keyPair, payload := createTestJWT(t)
 
-	token, err := keyPair.Sign(header, payload)
+	token, err := keyPair.Sign(payload)
 	if err != nil {
 		t.Fatalf("unable to sign key pair %v", err)
 	}
@@ -76,7 +69,7 @@ func TestSignatureIsValid(t *testing.T) {
 }
 
 func TestTamperedPayload(t *testing.T) {
-	keyPair, header, payload := createTestJWT(t)
+	keyPair, payload := createTestJWT(t)
 
 	now := time.Now()
 
@@ -96,7 +89,7 @@ func TestTamperedPayload(t *testing.T) {
 	}
 	tamperedPayload := base64.RawURLEncoding.EncodeToString(byteSlice)
 
-	token, err := keyPair.Sign(header, payload)
+	token, err := keyPair.Sign(payload)
 	if err != nil {
 		t.Fatalf("unable to sign key pair %v", err)
 	}

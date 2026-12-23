@@ -2,6 +2,8 @@ package token
 
 import (
 	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 )
 
 /*
@@ -14,6 +16,7 @@ import (
 */
 
 type KeyPair struct {
+	KeyID      string
 	PublicKey  ed25519.PublicKey
 	PrivateKey ed25519.PrivateKey
 }
@@ -24,7 +27,15 @@ func GenerateKeyPair() (*KeyPair, error) {
 		return nil, err
 	}
 
+	var idBytes [16]byte
+	if _, err := rand.Read(idBytes[:]); err != nil {
+		return nil, err
+	}
+
+	keyID := base64.RawURLEncoding.EncodeToString(idBytes[:])
+
 	keyPair := &KeyPair{
+		KeyID:      keyID,
 		PublicKey:  pubK,
 		PrivateKey: privK,
 	}

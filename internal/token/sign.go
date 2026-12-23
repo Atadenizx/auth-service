@@ -13,21 +13,28 @@ const supported_algo = "EdDSA"
 const supported_type = "JWT"
 
 var (
+	ErrNoKid                = errors.New("invalid keyID")
 	ErrUnsupportedAlgorithm = errors.New("unsupported signing algorithm")
 	ErrUnsupportedType      = errors.New("unsupported type")
 )
 
-func (k *KeyPair) Sign(header JWTHeader, payload JWTPayload) (string, error) {
-	if header.Alg != supported_algo {
-		return "", ErrUnsupportedAlgorithm
-	}
-
-	if header.Type != supported_type {
-		return "", ErrUnsupportedType
+func (k *KeyPair) Sign(payload JWTPayload) (string, error) {
+	if k == nil {
+		return "", ErrNilKeyPair
 	}
 
 	if len(k.PrivateKey) != ed25519.PrivateKeySize {
 		return "", fmt.Errorf("invalid private key size")
+	}
+
+	if k.KeyID == "" {
+		return "", ErrNoKid
+	}
+
+	header := JWTHeader{
+		Alg:  supported_algo,
+		Type: supported_type,
+		Kid:  k.KeyID,
 	}
 
 	byteSlice, err := json.Marshal(header)
