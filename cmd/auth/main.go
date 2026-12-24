@@ -53,9 +53,22 @@ func run() error {
 	}
 	jwksHandler := httpapi.NewJWKSHandler(jwks)
 
+	authorizationCodeStore := oauth.NewMemoryAuthorizationCodeStore()
+	tokenIssuer, err := token.NewTokenIssuer(
+		keyPair,
+		"http://localhost:8081", // we should get this from an env file
+		"my-api",                // we should get this from env file
+		time.Hour,               // get this from env file
+	)
+
+	tokenHandler := httpapi.NewTokenHandler(
+		authorizationCodeStore,
+		tokenIssuer,
+	)
+
 	server := &http.Server{
 		Addr:              ":8081",
-		Handler:           httpapi.NewRouter(authorizeHandler, jwksHandler),
+		Handler:           httpapi.NewRouter(authorizeHandler, jwksHandler, tokenHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

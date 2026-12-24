@@ -2,6 +2,7 @@ package token
 
 import (
 	"encoding/json"
+	"errors"
 	"testing"
 )
 
@@ -59,12 +60,13 @@ func TestConvertKeyPairsToJWKSWithDuplicateKID(t *testing.T) {
 	keyPair2.KeyID = keyPair1.KeyID
 
 	jwks, err := ConvertKeyPairsToJWKS([]*KeyPair{keyPair1, keyPair2})
-	if err != nil {
-		t.Fatalf("converting key pairs: %v", err)
+
+	if !errors.Is(err, ErrDuplicateKeyID) {
+		t.Fatalf("expected ErrDuplicateKeyID, got %v", err)
 	}
 
-	if len(jwks.Keys) != 1 {
-		t.Fatalf("expected duplicate KID to be skipped, got %d JWKs", len(jwks.Keys))
+	if len(jwks.Keys) != 0 {
+		t.Fatalf("expected empty JWKS on error, got %d JWKs", len(jwks.Keys))
 	}
 }
 

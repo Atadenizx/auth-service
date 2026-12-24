@@ -103,6 +103,7 @@ func TestJWKSRouteMethodNotAllowed(t *testing.T) {
 	router := NewRouter(
 		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}),
 		handler,
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}),
 	)
 
 	req := httptest.NewRequest(http.MethodPost, "/.well-known/jwks.json", nil)

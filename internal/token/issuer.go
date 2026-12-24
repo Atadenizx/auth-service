@@ -81,6 +81,10 @@ func (i *TokenIssuer) Issue(subject string, scopes []string) (string, error) {
 	return token, nil
 }
 
+func (i *TokenIssuer) ExpiresIn() int64 {
+	return int64(i.ttl.Seconds())
+}
+
 func (i *TokenIssuer) createPayload(subject string, scopes []string) (JWTPayload, error) {
 	if i == nil {
 		return JWTPayload{}, ErrNilTokenIssuer
