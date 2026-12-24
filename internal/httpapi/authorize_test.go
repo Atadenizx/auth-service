@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"testing"
 
+	"batuhanatadeniz.com/auth-service/internal/authcontext"
 	"batuhanatadeniz.com/auth-service/internal/oauth"
 )
 
@@ -38,12 +39,10 @@ func TestAuthorizationEndpointIssuesCode(t *testing.T) {
 		nil,
 	)
 
-	request = request.WithContext(
-		WithAuthenticatedUser(request.Context(), "user-123"),
-	)
+	ctx := authcontext.WithAuthenticatedUser(request.Context(), "user-123")
+	request = request.WithContext(ctx)
 
 	response := httptest.NewRecorder()
-
 	handler.ServeHTTP(response, request)
 
 	if response.Code != http.StatusFound {

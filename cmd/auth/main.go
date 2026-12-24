@@ -66,8 +66,16 @@ func newApplication() (*Application, error) {
 		return nil, err
 	}
 
+	meHandler := middleware.Authentication(
+		keyPair.PublicKey,
+		"http://localhost:8081",
+		"my-api",
+	)(http.HandlerFunc(httpapi.MeHandler))
+
 	// create handlers
-	authorizeHandler := httpapi.NewAuthorizationHandler(clients, codes)
+	authorizeHandler := middleware.DevAuth(
+		httpapi.NewAuthorizationHandler(clients, codes),
+	)
 
 	jwksHandler := httpapi.NewJWKSHandler(jwks)
 
@@ -77,7 +85,7 @@ func newApplication() (*Application, error) {
 	)
 
 	// create router
-	router := httpapi.NewRouter(authorizeHandler, jwksHandler, tokenHandler)
+	router := httpapi.NewRouter(authorizeHandler, jwksHandler, tokenHandler, meHandler)
 
 	return &Application{
 		Logger: logger,
@@ -133,7 +141,6 @@ func run() error {
 
 	handler := middleware.CreateStack(
 		middleware.Logging(app.Logger),
-		middleware.DevAuth,
 	)(app.Router)
 
 	server := newHTTPServer(handler)

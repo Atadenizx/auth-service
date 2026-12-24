@@ -1,18 +1,14 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/base64"
 	"net/http"
 	"net/url"
 	"strings"
 
+	authcontext "batuhanatadeniz.com/auth-service/internal/authContext"
 	"batuhanatadeniz.com/auth-service/internal/oauth"
 )
-
-type contextKey string
-
-const userIDContextKey contextKey = "userID"
 
 /*
 Incoming req will look something like this
@@ -26,12 +22,6 @@ GET /oauth/authorize?
     code_challenge_method=S256&
     state=random-client-value
 */
-
-// WithAuthenticatedUser will be called by authentication middleware.
-// For now, tests can use it to simulate an authenticated user.
-func WithAuthenticatedUser(ctx context.Context, userID string) context.Context {
-	return context.WithValue(ctx, userIDContextKey, userID)
-}
 
 type AuthorizationCodeIssuer interface {
 	Issue(authorization oauth.AuthorizationCode) (string, error)
@@ -113,7 +103,7 @@ func (h *AuthorizationHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	userID, ok := r.Context().Value(userIDContextKey).(string)
+	userID, ok := authcontext.AuthenticatedUserFromContext(r.Context())
 	if !ok || userID == "" {
 		// Temporary behavior until we implement browser login sessions.
 		http.Error(w, "authentication required", http.StatusUnauthorized)
