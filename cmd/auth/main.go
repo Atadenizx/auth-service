@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -13,19 +12,21 @@ import (
 	"time"
 
 	"batuhanatadeniz.com/auth-service/internal/httpapi"
+	"batuhanatadeniz.com/auth-service/internal/middleware"
 	"batuhanatadeniz.com/auth-service/internal/oauth"
 	"batuhanatadeniz.com/auth-service/internal/token"
 )
 
-func main() {
-	if err := run(); err != nil {
-		log.Fatal(err)
-	}
+type Application struct {
+	Logger *slog.Logger
+	Router http.Handler
 }
 
-func run() error {
+func newApplication() (*Application, error) {
+	// create logger
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
+	// register oauth clients
 	clients := oauth.NewMemoryClientRegistry()
 	clients.Register(oauth.Client{
 		ID: "web-client",
@@ -39,40 +40,61 @@ func run() error {
 		},
 	})
 
+	// create auth code store
 	codes := oauth.NewMemoryAuthorizationCodeStore()
 
-	authorizeHandler := httpapi.NewAuthorizationHandler(clients, codes)
-
+	// create signing keys
 	keyPair, err := token.GenerateKeyPair()
 	if err != nil {
-		return fmt.Errorf("generating signing key: %w", err)
+		return nil, err
 	}
+
+	// create jwks
 	jwks, err := token.ConvertKeyPairsToJWKS([]*token.KeyPair{keyPair})
 	if err != nil {
-		return fmt.Errorf("creating JWKS: %w", err)
+		return nil, err
 	}
-	jwksHandler := httpapi.NewJWKSHandler(jwks)
 
-	authorizationCodeStore := oauth.NewMemoryAuthorizationCodeStore()
+	// create token issuer
 	tokenIssuer, err := token.NewTokenIssuer(
 		keyPair,
 		"http://localhost:8081", // we should get this from an env file
 		"my-api",                // we should get this from env file
 		time.Hour,               // get this from env file
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	// create handlers
+	authorizeHandler := httpapi.NewAuthorizationHandler(clients, codes)
+
+	jwksHandler := httpapi.NewJWKSHandler(jwks)
 
 	tokenHandler := httpapi.NewTokenHandler(
-		authorizationCodeStore,
+		codes,
 		tokenIssuer,
 	)
 
-	server := &http.Server{
+	// create router
+	router := httpapi.NewRouter(authorizeHandler, jwksHandler, tokenHandler)
+
+	return &Application{
+		Logger: logger,
+		Router: router,
+	}, nil
+}
+
+func newHTTPServer(handler http.Handler) *http.Server {
+	return &http.Server{
 		Addr:              ":8081",
-		Handler:           httpapi.NewRouter(authorizeHandler, jwksHandler, tokenHandler),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+}
 
+func runHTTPServer(server *http.Server, logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -101,4 +123,26 @@ func run() error {
 	}
 
 	return nil
+}
+
+func run() error {
+	app, err := newApplication()
+	if err != nil {
+		return err
+	}
+
+	handler := middleware.CreateStack(
+		middleware.Logging(app.Logger),
+		middleware.DevAuth,
+	)(app.Router)
+
+	server := newHTTPServer(handler)
+
+	return runHTTPServer(server, app.Logger)
+}
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
 }
