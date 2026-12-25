@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"batuhanatadeniz.com/auth-service/internal/database"
 	"batuhanatadeniz.com/auth-service/internal/httpapi"
 	"batuhanatadeniz.com/auth-service/internal/middleware"
 	"batuhanatadeniz.com/auth-service/internal/oauth"
@@ -134,6 +135,23 @@ func runHTTPServer(server *http.Server, logger *slog.Logger) error {
 }
 
 func run() error {
+	// ensure data directory exists and init the db
+	if err := os.MkdirAll("data", 0755); err != nil {
+		return err
+	}
+	db, err := database.OpenSQLiteDB("data/identity.db")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+
+	ctx := context.Background()
+
+	// create the tables, if tables already there non will be created
+	if err := database.RunMigrations(ctx, db); err != nil {
+		return err
+	}
+
 	app, err := newApplication()
 	if err != nil {
 		return err
